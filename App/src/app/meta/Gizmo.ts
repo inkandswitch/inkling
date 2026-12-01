@@ -198,7 +198,10 @@ export default class Gizmo extends GameObject implements Pluggable {
 
     const solverAngle = normalizeAngle(this.angleInRadians.value)
     const realAngle = normalizeAngle(Vec.angle(Vec.sub(b, a)))
-    const angleTension = Math.abs(solverAngle - realAngle) * 10
+    // Wrap-aware: a rod pointing right sits on the 0°/360° seam, where a tiny wobble would
+    // otherwise look like a 360° disagreement (and turn the gizmo red for no reason).
+    const angleDiff = Math.abs(solverAngle - realAngle)
+    const angleTension = Math.min(angleDiff, TAU - angleDiff) * 10
 
     const aLock = this.angleInRadians.isLocked
     const dLock = this.distance.isLocked
