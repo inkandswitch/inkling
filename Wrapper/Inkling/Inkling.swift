@@ -45,6 +45,8 @@ struct InklingApp: App {
     if let i = args.firstIndex(of: "-inklingURL"), i + 1 < args.count {
       defaults.set(args[i + 1], forKey: "url")
     }
+
+    SpeechBridge.configurePlaybackSession()
   }
 
   var body: some Scene {

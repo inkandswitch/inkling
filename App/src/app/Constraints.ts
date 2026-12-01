@@ -499,7 +499,17 @@ class LLAngle extends LowLevelConstraint {
 }
 
 class LLFormula extends LowLevelConstraint {
-  constructor(readonly args: Variable[], readonly result: Variable, private readonly fn: (xs: number[]) => number) {
+  constructor(
+    readonly args: Variable[],
+    readonly result: Variable,
+    private readonly fn: (xs: number[]) => number,
+    /**
+     * Solves for args[i] given the other args and the result (null when it can't, e.g. dividing by
+     * zero). Lets the formula determine a missing argument exactly when the result is known, instead
+     * of leaving it to the minimizer to approximate (which can relax it).
+     */
+    private readonly inverse?: (xs: number[], i: number, result: number) => number | null
+  ) {
     super()
     this.variables.push(...args, this.result)
     this.ownVariables.add(result)
@@ -513,6 +523,30 @@ class LLFormula extends LowLevelConstraint {
     if (!knowns.has(this.result.canonicalInstance) && this.args.every((arg) => knowns.has(arg.canonicalInstance))) {
       this.result.value = this.computeResult()
       knowns.add(this.result.canonicalInstance)
+      return
+    }
+    // Backwards: the result and all but one argument are known, so that one is determined.
+    if (!this.inverse || !knowns.has(this.result.canonicalInstance)) {
+      return
+    }
+    const unknown = this.args.filter((arg) => !knowns.has(arg.canonicalInstance))
+    if (unknown.length !== 1) {
+      return
+    }
+    // (Not when the unknown is tied to another of this formula's variables: then it isn't linear.)
+    const canonicals = [...this.args, this.result].map((v) => v.canonicalInstance)
+    if (canonicals.filter((c) => c === unknown[0].canonicalInstance).length > 1) {
+      return
+    }
+    const i = this.args.indexOf(unknown[0])
+    const value = this.inverse(
+      this.args.map((arg) => arg.value),
+      i,
+      this.result.value
+    )
+    if (value !== null && Number.isFinite(value)) {
+      unknown[0].value = value
+      knowns.add(unknown[0].canonicalInstance)
     }
   }
 
@@ -996,10 +1030,12 @@ export const polarVector = PolarVector.create
 
 abstract class Formula extends Constraint {
   protected abstract fn(xs: number[]): number
+  /** Solves for argument i given the others and the result (see LLFormula); optional. */
+  protected inverse?(xs: number[], i: number, result: number): number | null
 
   protected constructor(id: number, args: Variable[], readonly result: Variable) {
     super(id)
-    this.lowLevelConstraints.push(new LLFormula(args, result, this.fn))
+    this.lowLevelConstraints.push(new LLFormula(args, result, this.fn, this.inverse?.bind(this)))
     this.variables.push(...args, result)
   }
 }
@@ -1022,6 +1058,13 @@ export class LinearFormula extends Formula {
 
   protected override fn([m, x, b]: number[]) {
     return m * x + b
+  }
+
+  // result = m * x + b, solved for whichever of m, x, b is missing.
+  protected override inverse([m, x, b]: number[], i: number, result: number) {
+    if (i === 0) return x === 0 ? null : (result - b) / x
+    if (i === 1) return m === 0 ? null : (result - b) / m
+    return result - m * x
   }
 
   override serialize(): SerializedConstraint {

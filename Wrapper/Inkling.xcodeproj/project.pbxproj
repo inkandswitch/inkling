@@ -13,6 +13,11 @@
 		A1D0C0DE0000000000000004 /* WrapperWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000003 /* WrapperWebView.swift */; };
 		A1D0C0DE0000000000000006 /* WebViewCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000005 /* WebViewCoordinator.swift */; };
 		A1D0C0DE0000000000000008 /* InputCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000007 /* InputCaptureView.swift */; };
+		A1D0C0DE000000000000000A /* SpeechBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000009 /* SpeechBridge.swift */; };
+		A1D0C0DE00000000000000F2 /* ModernSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F1 /* ModernSpeech.swift */; };
+		A1D0C0DE00000000000000F4 /* HotMic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F3 /* HotMic.swift */; };
+		A1D0C0DE00000000000000F6 /* NativeVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F5 /* NativeVoice.swift */; };
+		A1D0C0DE000000000000000C /* DeviceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE000000000000000B /* DeviceSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,6 +28,11 @@
 		A1D0C0DE0000000000000003 /* WrapperWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrapperWebView.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000005 /* WebViewCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewCoordinator.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000007 /* InputCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputCaptureView.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000000009 /* SpeechBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechBridge.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000F1 /* ModernSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernSpeech.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000F3 /* HotMic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotMic.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000F5 /* NativeVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeVoice.swift; sourceTree = "<group>"; };
+		A1D0C0DE000000000000000B /* DeviceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,10 +66,15 @@
 			isa = PBXGroup;
 			children = (
 				8425B1492BE97D9900EE83EB /* Inkling.swift */,
+				A1D0C0DE000000000000000B /* DeviceSettings.swift */,
 				A1D0C0DE0000000000000001 /* SelectServerView.swift */,
 				A1D0C0DE0000000000000003 /* WrapperWebView.swift */,
 				A1D0C0DE0000000000000005 /* WebViewCoordinator.swift */,
 				A1D0C0DE0000000000000007 /* InputCaptureView.swift */,
+				A1D0C0DE0000000000000009 /* SpeechBridge.swift */,
+				A1D0C0DE00000000000000F1 /* ModernSpeech.swift */,
+				A1D0C0DE00000000000000F3 /* HotMic.swift */,
+				A1D0C0DE00000000000000F5 /* NativeVoice.swift */,
 				84F61C2A2CB72958009D3F05 /* Assets.xcassets */,
 			);
 			path = Inkling;
@@ -135,10 +150,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				8425B14A2BE97D9900EE83EB /* Inkling.swift in Sources */,
+				A1D0C0DE000000000000000C /* DeviceSettings.swift in Sources */,
 				A1D0C0DE0000000000000002 /* SelectServerView.swift in Sources */,
 				A1D0C0DE0000000000000004 /* WrapperWebView.swift in Sources */,
 				A1D0C0DE0000000000000006 /* WebViewCoordinator.swift in Sources */,
 				A1D0C0DE0000000000000008 /* InputCaptureView.swift in Sources */,
+				A1D0C0DE000000000000000A /* SpeechBridge.swift in Sources */,
+				A1D0C0DE00000000000000F2 /* ModernSpeech.swift in Sources */,
+				A1D0C0DE00000000000000F4 /* HotMic.swift in Sources */,
+				A1D0C0DE00000000000000F6 /* NativeVoice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -245,6 +265,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = CZBT33PK4B;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talk & Draw listens while you talk to the AI.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talk & Draw turns what you say into text for the AI.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Inkling loads from a development server on your local network.";
 				INFOPLIST_KEY_CFBundleDisplayName = Inkling;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -275,6 +297,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = CZBT33PK4B;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talk & Draw listens while you talk to the AI.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talk & Draw turns what you say into text for the AI.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Inkling loads from a development server on your local network.";
 				INFOPLIST_KEY_CFBundleDisplayName = Inkling;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";

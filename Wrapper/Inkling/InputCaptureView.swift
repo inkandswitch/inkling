@@ -40,7 +40,7 @@ class InputCaptureView: UIView, UIPencilInteractionDelegate {
   // DisplayLink has a strong reference to this class, which we need to release on teardown
   func teardown() { displayLink.invalidate() }
 
-  // Touches over the page's own HTML UI (buttons, panels) skip this view and reach
+  // Touches over the page's own HTML UI (Talk & Draw's buttons and drawer) skip this view and reach
   // the web view as ordinary DOM touches, so buttons, selects and text fields work there.
   override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
     if passthroughRects.contains(where: { $0.contains(point) }) { return false }
@@ -55,6 +55,7 @@ class InputCaptureView: UIView, UIPencilInteractionDelegate {
     for (id, touch) in stuckTouches {
       if (enableDebugging) { print("Fixing stuck touch!") }
       activeTouches.removeValue(forKey: id)
+      sendJS("if ('tadTouchCancelled' in window) tadTouchCancelled([\(id)], 'stuck')")
       sendInputDataToJS([makeTouchData(id: id, phase: .ended, predicted: false, touch: touch)])
       updateDebugTouch(id: id, type: touchType(touch), phase: .ended, position: .zero)
     }
@@ -108,7 +109,15 @@ class InputCaptureView: UIView, UIPencilInteractionDelegate {
   override func touchesBegan    (_ touches: Set<UITouch>, with event: UIEvent?) { handleTouch(.began, touches, event) }
   override func touchesMoved    (_ touches: Set<UITouch>, with event: UIEvent?) { handleTouch(.moved, touches, event) }
   override func touchesEnded    (_ touches: Set<UITouch>, with event: UIEvent?) { handleTouch(.ended, touches, event) }
-  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { handleTouch(.ended, touches, event) } // we don't differentiate between ended and cancelled in the web app
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+    // The web app treats cancelled like ended, but Talk & Draw logs it (a cancelled hold on the voice bulb sends early).
+    let ids = touches.map { String(touchId($0)) }.joined(separator: ",")
+    // Where they were, and how many touches were down in all (to tell a system edge swipe from a
+    // multi-finger system gesture).
+    let at = touches.map { t -> String in let p = t.location(in: self); return "[\(Int(p.x)),\(Int(p.y))]" }.joined(separator: ",")
+    sendJS("if ('tadTouchCancelled' in window) tadTouchCancelled([\(ids)], 'cancelled', { down: \(activeTouches.count), at: [\(at)] })")
+    handleTouch(.ended, touches, event)
+  }
 
   // We want the pencil to have the same id for hovers and touchs, and normally they don't.
   let pencilId = 0

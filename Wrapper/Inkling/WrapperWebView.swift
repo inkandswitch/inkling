@@ -38,8 +38,8 @@ struct WrapperWebView: UIViewRepresentable {
 }
 
 /// Inkling's web view. iPadOS's three-finger editing gestures (swipe to undo, pinch to copy) are off
-/// (unless `editingGestures` is set, e.g. while the page has text fields open): otherwise three
-/// fingers on the canvas — a pseudo-mode gesture, say — make iOS cancel all of those touches.
+/// except while Talk & Draw's setup card has text fields open: otherwise three fingers on the canvas —
+/// the voice bulb held plus two resting pseudo fingers, say — make iOS cancel all of those touches.
 final class InklingWebView: WKWebView {
   var editingGestures = false
 

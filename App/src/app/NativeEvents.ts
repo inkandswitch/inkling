@@ -44,6 +44,13 @@ export type NativeEvent = {
   timestamp: number // seconds since boot
 }
 
+/**
+ * Something above Inkling (Talk & Draw) can claim input: the hook sees every real event
+ * (wrapper or mouse) before Inkling does, and returns true to keep it from Inkling.
+ * Synthetic events (Events.inject) bypass the hook and always go to Inkling.
+ */
+export type InputHook = (event: Event) => boolean
+
 interface SharedEventProperties {
   state: EventState
   id: TouchId
@@ -83,14 +90,36 @@ export interface FingerState extends SharedStateProperties {
 type ApplyEvent = (event: Event, state: InputState) => void
 
 export default class Events {
+  static current: Events | null = null
+  static hook: InputHook | null = null
+
   events: Event[] = []
   pencilState: PencilState | null = null
   fingerStates: FingerState[] = []
   forcePseudo: number = 0
 
   constructor(private applyEvent: ApplyEvent) {
+    Events.current = this
     this.setupFallbackEvents()
     this.setupNativeEventHandler()
+  }
+
+  /** A real event (from the wrapper or the mouse): offered to the hook first. */
+  private enqueue(event: Event) {
+    // If the hook throws, Inkling still gets the event: a lost "ended" would leave a finger
+    // stuck down (a phantom pseudo finger that breaks every later gesture).
+    try {
+      if (Events.hook?.(event)) return
+    } catch (err) {
+      console.error("Input hook failed; passing the event to Inkling", err)
+      window.dispatchEvent(new CustomEvent("inkling-hook-error", { detail: err }))
+    }
+    this.events.push(event)
+  }
+
+  /** A synthetic event (e.g. from the Talk & Draw agent): straight to Inkling. */
+  inject(event: Event) {
+    this.events.push(event)
   }
 
   update() {
@@ -124,8 +153,20 @@ export default class Events {
     this.events = []
   }
 
+  // A pointer that went down on DOM UI drawn over Inkling (e.g. the Talk & Draw badge)
+  // belongs to that UI until it lifts.
+  private pointerOnUi = false
+
   private mouseEvent(e: MouseEvent, state: EventState) {
-    this.events.push({
+    if (state === "began") {
+      const target = e.target as Element | null
+      this.pointerOnUi = !!target?.closest?.("[data-ui-over-inkling]")
+    }
+    if (this.pointerOnUi) {
+      if (state === "ended") this.pointerOnUi = false
+      return
+    }
+    this.enqueue({
       position: { x: e.clientX, y: e.clientY },
       id: -1,
       state,
@@ -201,7 +242,7 @@ export default class Events {
         const event: Event = type === 'finger'
           ? { ...sharedProperties, type }
           : { ...sharedProperties, type, pressure, altitude, azimuth };
-        this.events.push(event);
+        this.enqueue(event);
       }
     };
   }

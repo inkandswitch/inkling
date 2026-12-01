@@ -4,3 +4,5 @@ xcuserdata
 package-lock.json
 dist
 Wrapper/build/
+.env*.local
+.vite/

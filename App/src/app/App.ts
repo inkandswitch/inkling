@@ -6,6 +6,7 @@ import { endPerf, startPerf } from "./Perf"
 import { Root } from "./Root"
 import SVG from "./Svg"
 import VarMover from "./VarMover"
+import { startTalkAndDraw } from "../tad"
 
 Root.reset()
 forDebugging("root", Root.current)
@@ -14,6 +15,9 @@ forDebugging("root", Root.current)
 const events = new Events((event: Event, state: InputState) => {
   Input.applyEvent({ event, state, events, root: Root.current, pseudo: false, pseudoCount: 0, pseudoTouches: {} }); // prettier-ignore
 })
+
+// Talk & Draw lives above Inkling: it reads the scene and injects touches like a person would.
+startTalkAndDraw()
 
 onEveryFrame((dt, t) => {
   startPerf()

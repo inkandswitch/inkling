@@ -122,6 +122,23 @@ export function applyEvent(ctx: EventContext) {
   // If we made it here and the touch hasn't been handled… so be it.
 }
 
+/** How many pseudo fingers are down right now (incl. keyboard-forced ones). (For Talk & Draw's 1-pseudo disappearing ink.) */
+export function currentPseudoCount(events: { forcePseudo: number } | null): number {
+  return Object.keys(pseudoTouches).length + (events?.forcePseudo ?? 0)
+}
+
+/** Pseudo fingers the user (not a program) has down: synthetic touches (Talk & Draw's agent) have ids ≤ -9000. */
+export function realPseudoCount(events: { forcePseudo: number } | null): number {
+  return Object.keys(pseudoTouches).filter((id) => Number(id) > -9000).length + (events?.forcePseudo ?? 0)
+}
+
+/** What became of a touch: the label of the gesture that claimed it, "pseudo", or null. (For Talk & Draw's step reports.) */
+export function describeTouch(id: TouchId): string | null {
+  if (gesturesByTouchId[id]) return gesturesByTouchId[id].label
+  if (pseudoTouches[id]) return "pseudo"
+  return null
+}
+
 function runGesture(gesture: Gesture, ctx: EventContext) {
   const result = gesture.applyEvent(ctx)
 

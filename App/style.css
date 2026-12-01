@@ -470,3 +470,165 @@ svg * {
     fill: var(--blue);
   }
 }
+
+/* TALK & DRAW ************************************************************************************
+ * The voice bulb (top right, the meta bulb's sibling), its status line, the disappearing inks,
+ * and the settings drawer. Colors come from the theme like everything else.
+ */
+
+:root {
+  --tad-user-ink: var(--grey5);
+  --tad-ai-ink: var(--grey3);
+  --tad-bulb: var(--grey4);
+}
+
+:root[theme*="color"] {
+  --tad-user-ink: var(--purple);
+  --tad-ai-ink: color(display-p3 1 0.4 0);
+  --tad-bulb: var(--grey4);
+}
+
+.tad-bulb {
+  circle {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .ring {
+    fill: var(--bg-color);
+    stroke: var(--tad-bulb);
+    stroke-width: 2;
+    transition: stroke 0.3s, scale 0.6s cubic-bezier(0, 1.2, 0, 1);
+  }
+
+  .mouth {
+    fill: var(--tad-bulb);
+    transition: fill 0.3s, scale 0.6s cubic-bezier(0, 1.2, 0, 1);
+    scale: 0.45;
+  }
+
+  .orbit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 2.5;
+    stroke-dasharray: 6 10;
+  }
+
+  &.pressed .ring {
+    scale: 1.25;
+  }
+
+  &[state="listening"] {
+    .ring {
+      stroke: var(--tad-user-ink);
+      animation: tad-breathe 1.4s ease-in-out infinite;
+    }
+    .mouth {
+      fill: var(--tad-user-ink);
+      scale: 1;
+    }
+  }
+
+  &[state="working"] {
+    .ring {
+      stroke: var(--tad-ai-ink);
+    }
+    .mouth {
+      fill: var(--tad-ai-ink);
+      scale: 0.6;
+    }
+    .orbit {
+      stroke: var(--tad-ai-ink);
+      animation: spin 3s linear infinite;
+    }
+  }
+
+  &[state="error"] .mouth {
+    fill: var(--eraser);
+  }
+}
+
+.tad-skip {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+
+  .hit {
+    fill: var(--bg-color);
+    stroke: var(--tad-ai-ink);
+    stroke-width: 1.5;
+  }
+
+  .glyph {
+    fill: var(--tad-ai-ink);
+  }
+
+  &[state="working"] {
+    opacity: 1;
+  }
+
+  &.pressed .hit,
+  &.on .hit {
+    fill: var(--tad-ai-ink);
+  }
+
+  &.pressed .glyph,
+  &.on .glyph {
+    fill: var(--bg-color);
+  }
+}
+
+.tad-more {
+  .hit {
+    fill: transparent;
+  }
+
+  .dot {
+    fill: var(--tad-bulb);
+    opacity: 0.7;
+  }
+}
+
+@keyframes tad-breathe {
+  50% {
+    scale: 1.18;
+  }
+}
+
+.tad-status {
+  position: fixed;
+  left: 50%;
+  bottom: 6px;
+  translate: -50% 0;
+  width: min(80vw, 900px);
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--status-text);
+  font: 15px system-ui, sans-serif;
+  line-height: 20px;
+  opacity: 0;
+  transition: opacity 0.4s;
+
+  &.user {
+    color: var(--tad-user-ink);
+  }
+
+  /* Longer than the line: it glides left to keep the newest words in view, the oldest fading out. */
+  &.overflowing {
+    justify-content: flex-start;
+    mask-image: linear-gradient(to right, transparent, black 15%);
+  }
+
+  & > .line {
+    flex: none;
+    transition: transform 0.25s ease-out;
+  }
+
+  /* The recognizer's running guess: it may still change. */
+  & .guess {
+    opacity: 0.55;
+  }
+}

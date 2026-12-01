@@ -2,34 +2,42 @@ import UIKit
 import WebKit
 
 // Creates and configures the WKWebView, and handles everything it needs from the native side:
-// navigation, messages from JS, and JS dialogs (alert / confirm / prompt). Derived from PlayBook's
-// WebViewCoordinator.
+// navigation, messages from JS, JS dialogs (alert / confirm / prompt — Talk & Draw asks for its API
+// keys with prompt()), and media permissions. Derived from PlayBook's WebViewCoordinator.
 //
 // JS → native messages (window.webkit.messageHandlers[name].postMessage(body)):
+//   "tad"          { op: ... }  Talk & Draw: speech recognition, which screen areas are HTML UI, and
+//                              saving keys / the edited system prompt on the iPad (DeviceSettings)
 //   "hapticImpact"              a light haptic (pencil feedback)
 //   "selectServer"              go back to the Select Server screen
-// Native → JS: window.wrapperEvents([...]) (touches), window.pencilSqueeze/pencilTap.
+// Native → JS: window.wrapperEvents([...]) (touches), window.pencilSqueeze/pencilTap, window.tadNative({...}).
 
 class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
   let parent: WrapperWebView
   var runJS: (String) -> Void = { _ in }
   var feedback: UICanvasFeedbackGenerator?
   var touchInputOverlay: InputCaptureView?
+  var speech: SpeechBridge?
+  var voice: NativeVoice?
   weak var webView: WKWebView?
 
   init(_ parent: WrapperWebView) { self.parent = parent }
 
-  let messageNames = ["hapticImpact", "selectServer"]
+  let messageNames = ["tad", "hapticImpact", "selectServer"]
 
   func setupWebView() -> WKWebView {
     let contentController = WKUserContentController()
     // Weak proxy: WKUserContentController retains its handlers, which would otherwise leak us.
     messageNames.forEach { contentController.add(WeakScriptMessageHandler(self), name: $0) }
+    // Talk & Draw's keys and edited prompt, saved on this iPad, for Inkling's own servers only.
+    if DeviceSettings.isTrustedHost(parent.url) {
+      contentController.addUserScript(WKUserScript(source: DeviceSettings.injectionScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
 
     let config = WKWebViewConfiguration()
     config.userContentController = contentController
-    // The page never gets DOM touches (the input overlay takes them), so it never has a "user
-    // gesture" to unlock audio: let it play media without one.
+    // Talk & Draw speaks (ElevenLabs audio / speechSynthesis) without a tap: the page never gets DOM
+    // touches (the input overlay takes them), so it never has a "user gesture" to unlock audio.
     config.mediaTypesRequiringUserActionForPlayback = []
     config.allowsInlineMediaPlayback = true
 
@@ -59,6 +67,12 @@ class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     webView.addSubview(touchOverlay)
     self.touchInputOverlay = touchOverlay
 
+    self.speech = SpeechBridge { [weak self] message in self?.sendToTad(message) }
+    self.voice = NativeVoice { [weak self] message in self?.sendToTad(message) }
+    // Get the one-time iOS permission prompts (speech, then mic) out of the way now, while Inkling
+    // loads, rather than in the middle of the user's first question.
+    self.speech?.prepare()
+
     return webView
   }
 
@@ -72,6 +86,7 @@ class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
     touchInputOverlay?.teardown()
     touchInputOverlay?.removeFromSuperview()
+    speech?.cancel()
 
     webView.configuration.userContentController.removeAllScriptMessageHandlers()
     webView.navigationDelegate = nil
@@ -80,6 +95,15 @@ class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     self.runJS = { _ in }
     self.feedback = nil
     self.touchInputOverlay = nil
+    self.speech = nil
+    self.voice = nil
+  }
+
+  /** Sends a JSON object to the page's window.tadNative (Talk & Draw). */
+  func sendToTad(_ message: [String: Any]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: message),
+          let json = String(data: data, encoding: .utf8) else { return }
+    runJS("if ('tadNative' in window) tadNative(\(json))")
   }
 
   // MARK: - Navigation
@@ -104,6 +128,9 @@ class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler
 
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
     switch message.name {
+    case "tad":
+      guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
+      handleTad(op, body)
     case "hapticImpact":
       feedback?.pathCompleted(at: .zero)
     case "selectServer":
@@ -113,7 +140,53 @@ class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     }
   }
 
-  // MARK: - JS dialogs (WKUIDelegate)
+  private func handleTad(_ op: String, _ body: [String: Any]) {
+    switch op {
+    case "passthrough":
+      // Screen areas (CSS px = points) covered by Talk & Draw's HTML UI: touches there go to the page.
+      let rects = (body["rects"] as? [[String: Any]] ?? []).compactMap { r -> CGRect? in
+        guard let x = (r["x"] as? NSNumber)?.doubleValue, let y = (r["y"] as? NSNumber)?.doubleValue,
+              let w = (r["w"] as? NSNumber)?.doubleValue, let h = (r["h"] as? NSNumber)?.doubleValue else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+      }
+      touchInputOverlay?.passthroughRects = rects
+    case "textInput":
+      // Text selection / the Paste menu are off normally (pencil strokes would trigger them), and on
+      // while Talk & Draw's setup card or drawer is open, so keys can be pasted and prompts edited.
+      let on = (body["on"] as? Bool) ?? false
+      webView?.configuration.preferences.isTextInteractionEnabled = on
+      (webView as? InklingWebView)?.editingGestures = on
+    case "readClipboard":
+      // The setup card's Paste button. iOS may ask once whether Inkling may paste from other apps.
+      sendToTad(["type": "clipboard", "id": body["id"] ?? 0, "text": UIPasteboard.general.string ?? ""])
+    case "saveKeys":
+      guard let url = touchInputOverlay?.superview.flatMap({ ($0 as? WKWebView)?.url }), DeviceSettings.isTrustedHost(url) else { return }
+      DeviceSettings.setKey("anthropic", body["anthropic"] as? String)
+      DeviceSettings.setKey("elevenlabs", body["elevenlabs"] as? String)
+    case "saveSystemPrompt":
+      guard let url = touchInputOverlay?.superview.flatMap({ ($0 as? WKWebView)?.url }), DeviceSettings.isTrustedHost(url) else { return }
+      DeviceSettings.systemPrompt = body["text"] as? String
+    case "listenPrepare":
+      speech?.prepare()
+    case "listenStart":
+      speech?.start(wantAudio: (body["audio"] as? Bool) ?? true)
+    case "listenStop":
+      speech?.stop()
+    case "listenCancel":
+      speech?.cancel()
+    case "volume":
+      voice?.reportVolume()
+    case "listVoices":
+      voice?.listVoices(id: body["id"] ?? 0)
+    case "synthesize":
+      voice?.synthesize(id: (body["id"] as? Int) ?? 0, text: (body["text"] as? String) ?? "",
+                        voice: body["voice"] as? String, rate: body["rate"] as? Double)
+    default:
+      print("Unknown tad op: \(op)")
+    }
+  }
+
+  // MARK: - JS dialogs and permissions (WKUIDelegate)
 
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
     let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
@@ -139,6 +212,12 @@ class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
     alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak alert] _ in completionHandler(alert?.textFields?.first?.text) })
     present(alert) { completionHandler(nil) }
+  }
+
+  // The page may use the mic (getUserMedia) in a browser-style fallback; grant without a second prompt
+  // (iOS still asks once, using NSMicrophoneUsageDescription).
+  func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    decisionHandler(.grant)
   }
 
   private func present(_ vc: UIViewController, orElse fallback: @escaping () -> Void) {
