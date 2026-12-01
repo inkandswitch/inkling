@@ -26,20 +26,22 @@ export type TouchId = number
 
 // This is hacked in from PlayBook as part of the prep for LIVE — redundant with other stuff here, sorry past-Ivan
 export type NativeEventType = "pencil" | "finger"
-export type NativeEventPhase = "began" | "moved" | "ended"
+// The PlayBook-derived wrapper also sends pencil hover ("hover", then "risen" when the pencil
+// leaves hover range) and predicted events. Inkling ignores those.
+export type NativeEventPhase = "began" | "moved" | "ended" | "hover" | "risen"
 export type NativeEvent = {
   id: TouchId
   type: NativeEventType
   phase: NativeEventPhase
-  predicted: boolean
+  predicted?: boolean
   position: Position
-  worldPos: Position
   pressure: number
   altitude: number
   azimuth: number
-  rollAngle: number
+  rollAngle?: number
+  z?: number
   radius: number
-  timestamp: number
+  timestamp: number // seconds since boot
 }
 
 interface SharedEventProperties {
@@ -175,9 +177,9 @@ export default class Events {
 
   private disableFallbackEvents() {
     Config.fallback = false
-    window.onmousedown = null
-    window.onmousemove = null
-    window.onmouseup = null
+    window.onpointerdown = null
+    window.onpointermove = null
+    window.onpointerup = null
     window.onkeydown = null
     window.onkeyup = null
   }
@@ -185,10 +187,17 @@ export default class Events {
   // prettier-ignore
   private setupNativeEventHandler() {
     (window as any).wrapperEvents = (nativeEvents: NativeEvent[]) => {
-      this.disableFallbackEvents();
-      for (const nativeEvent of nativeEvents) {
-        const { id, type, phase, timestamp, position, radius, pressure, altitude, azimuth } = nativeEvent;
-        const sharedProperties = { id, state: phase, type, timestamp, position, radius };
+      if (Config.fallback) this.disableFallbackEvents();
+      // The new wrapper sends one batch per touch (coalesced events), so batches for
+      // different touches interleave; keep them in time order. It also sends pencil hover
+      // and predicted events, which Inkling doesn't use.
+      const real = nativeEvents
+        .filter((e) => !e.predicted && (e.phase === "began" || e.phase === "moved" || e.phase === "ended"))
+        .sort((a, b) => a.timestamp - b.timestamp);
+      for (const nativeEvent of real) {
+        const { id, type, timestamp, position, radius, pressure, altitude, azimuth } = nativeEvent;
+        const state = nativeEvent.phase as EventState;
+        const sharedProperties = { id, state, type, timestamp: timestamp * 1000, position, radius };
         const event: Event = type === 'finger'
           ? { ...sharedProperties, type }
           : { ...sharedProperties, type, pressure, altitude, azimuth };

@@ -9,12 +9,20 @@
 /* Begin PBXBuildFile section */
 		8425B14A2BE97D9900EE83EB /* Inkling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8425B1492BE97D9900EE83EB /* Inkling.swift */; };
 		84F61C2B2CB72958009D3F05 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84F61C2A2CB72958009D3F05 /* Assets.xcassets */; };
+		A1D0C0DE0000000000000002 /* SelectServerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000001 /* SelectServerView.swift */; };
+		A1D0C0DE0000000000000004 /* WrapperWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000003 /* WrapperWebView.swift */; };
+		A1D0C0DE0000000000000006 /* WebViewCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000005 /* WebViewCoordinator.swift */; };
+		A1D0C0DE0000000000000008 /* InputCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000007 /* InputCaptureView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		8425B1462BE97D9900EE83EB /* Inkling.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Inkling.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8425B1492BE97D9900EE83EB /* Inkling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inkling.swift; sourceTree = "<group>"; };
 		84F61C2A2CB72958009D3F05 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1D0C0DE0000000000000001 /* SelectServerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectServerView.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000000003 /* WrapperWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrapperWebView.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000000005 /* WebViewCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewCoordinator.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000000007 /* InputCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputCaptureView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +56,10 @@
 			isa = PBXGroup;
 			children = (
 				8425B1492BE97D9900EE83EB /* Inkling.swift */,
+				A1D0C0DE0000000000000001 /* SelectServerView.swift */,
+				A1D0C0DE0000000000000003 /* WrapperWebView.swift */,
+				A1D0C0DE0000000000000005 /* WebViewCoordinator.swift */,
+				A1D0C0DE0000000000000007 /* InputCaptureView.swift */,
 				84F61C2A2CB72958009D3F05 /* Assets.xcassets */,
 			);
 			path = Inkling;
@@ -123,6 +135,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				8425B14A2BE97D9900EE83EB /* Inkling.swift in Sources */,
+				A1D0C0DE0000000000000002 /* SelectServerView.swift in Sources */,
+				A1D0C0DE0000000000000004 /* WrapperWebView.swift in Sources */,
+				A1D0C0DE0000000000000006 /* WebViewCoordinator.swift in Sources */,
+				A1D0C0DE0000000000000008 /* InputCaptureView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -229,6 +245,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = CZBT33PK4B;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Inkling loads from a development server on your local network.";
 				INFOPLIST_KEY_CFBundleDisplayName = Inkling;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -236,7 +253,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_UISupportsDocumentBrowser = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.inkandswitch.inkling-testflight";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -258,6 +275,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = CZBT33PK4B;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Inkling loads from a development server on your local network.";
 				INFOPLIST_KEY_CFBundleDisplayName = Inkling;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -265,7 +283,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_UISupportsDocumentBrowser = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.inkandswitch.inkling-testflight";
 				PRODUCT_NAME = "$(TARGET_NAME)";
