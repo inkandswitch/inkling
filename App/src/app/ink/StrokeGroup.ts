@@ -1,4 +1,5 @@
-import { farthestPair } from "../../lib/helpers"
+import { distanceToPath, farthestPair } from "../../lib/helpers"
+import Vec from "../../lib/vec"
 import TransformationMatrix from "../../lib/TransformationMatrix"
 import { Position } from "../../lib/types"
 import { deserialize, SerializedGameObject } from "../Deserialize"
@@ -18,7 +19,8 @@ export default class StrokeGroup extends GameObject {
   readonly a: Handle
   readonly b: Handle
 
-  constructor(strokes: Set<Stroke>, a?: Handle, b?: Handle) {
+  /** `absorbHandles`: whether a and b snap onto nearby handles (off when re-using existing ones). */
+  constructor(strokes: Set<Stroke>, a?: Handle, b?: Handle, absorbHandles = true) {
     super()
 
     for (const stroke of strokes) {
@@ -30,8 +32,10 @@ export default class StrokeGroup extends GameObject {
       const points = this.strokes.flatMap((stroke) => stroke.points)
       ;[a, b] = farthestPair(points).map((pos) => Handle.create(pos))
     }
-    a.getAbsorbedByNearestHandle()
-    b.getAbsorbedByNearestHandle()
+    if (absorbHandles) {
+      a.getAbsorbedByNearestHandle()
+      b.getAbsorbedByNearestHandle()
+    }
     this.a = this.adopt(a)
     this.b = this.adopt(b)
     this.pointData = this.generatePointData()
@@ -99,6 +103,37 @@ export default class StrokeGroup extends GameObject {
     for (const child of this.children) {
       child.render(dt, t)
     }
+  }
+
+  /**
+   * Splits this group's (single) stroke at the point nearest `p` into two groups. Each half keeps
+   * the old handle on its side — the same Handle, so its pins, gizmos and merges carry over — and
+   * gets a new handle at the cut; the two cut handles are merged, so the halves stay joined there.
+   * Returns null, changing nothing, when there's more than one stroke or the cut is too close to
+   * an end or to a handle.
+   */
+  splitAt(p: Position): [StrokeGroup, StrokeGroup] | null {
+    const parent = this.parent
+    const strokes = this.strokes
+    if (!parent || strokes.length !== 1) return null
+    const pieces = strokes[0].cutAt(p)
+    if (!pieces) return null
+    const { a, b } = this
+    // Which old handle belongs to which half: the one relatively nearer to it.
+    const lean = (h: Handle) => (distanceToPath(h.position, pieces.first) ?? 0) - (distanceToPath(h.position, pieces.second) ?? 0)
+    const [firstOld, secondOld] = lean(a) <= lean(b) ? [a, b] : [b, a]
+    const minGap = 10
+    if (Vec.dist(firstOld.position, pieces.cut) < minGap || Vec.dist(secondOld.position, pieces.cut) < minGap) return null
+
+    const cut1 = Handle.create(pieces.cut)
+    const cut2 = Handle.create(pieces.cut)
+    strokes[0].remove()
+    // Dissolve this group but not its handles (they move to the new groups).
+    super.remove()
+    const g1 = parent.adopt(new StrokeGroup(new Set([new Stroke(pieces.first)]), firstOld, cut1, false))
+    const g2 = parent.adopt(new StrokeGroup(new Set([new Stroke(pieces.second)]), cut2, secondOld, false))
+    cut1.absorb(cut2)
+    return [g1, g2]
   }
 
   breakApart() {

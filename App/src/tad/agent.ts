@@ -29,6 +29,7 @@ import { DEFAULT_SYSTEM_PROMPT, TOOLS } from './prompt';
 import { deviceSystemPrompt, getKey, hasKey, needSetup, saveDeviceSystemPrompt, setKey } from './keys';
 import { describeScene, setScale, source } from './inkling';
 import { examplesText } from './examples';
+import { captureState, type SceneState } from './changes';
 import MetaToggle from '../app/gui/MetaToggle';
 
 export const API_KEY_STORAGE = 'talkAndDraw.anthropicApiKey';
@@ -256,8 +257,54 @@ function imageBlock(dataUrl: string): Anthropic.Beta.BetaImageBlockParam {
 }
 
 /** The session as the model's first user turn: header, transcript, timeline, images. */
-export function buildUserContent(m: TalkAndDrawMessage, notes: readonly Note[] = []): Content {
+/** Sent (once) when the agent finishes an answer in which it drew but built no model. */
+export const MODEL_CHECK =
+  '(Automatic check before you finish — not from the user: you drew ink in this answer but built no model: no gizmos. ' +
+  'If what you drew has any relationship the user could play with — a mechanism, perspective and its vanishing points, ' +
+  'geometry, a proportion — build that model now, onto the drawing, and demonstrate it, as the system prompt asks; ' +
+  "the user won't ask for it. Don't mention this check. If there truly is nothing to make dynamic, reply with just \"Done!\".)";
+
+/** Whether this answer added ink but no gizmos (a picture without a model). */
+function drewWithoutModel(before: SceneState, after: SceneState): boolean {
+  const newInk = after.strokes + after.groups > before.strokes + before.groups;
+  const newGizmos = [...after.gizmos.keys()].some((id) => !before.gizmos.has(id));
+  return newInk && !newGizmos;
+}
+
+/** One earlier exchange, kept so follow-ups ("ok, do that") have context. */
+export interface Exchange {
+  /** What the user said (or that they only drew). */
+  user: string;
+  /** What the agent said aloud, in order. */
+  heard: string;
+  /** The agent's full final words (its offers and questions live here; only part was spoken). */
+  final: string;
+  /** How the answer ended, when it didn't finish normally. */
+  ended?: string;
+}
+
+/** Keeps the end of a long text (the most recent part matters most). */
+function tail(text: string, max: number): string {
+  return text.length <= max ? text : '…' + text.slice(text.length - max);
+}
+
+/** The conversation so far, for the model: the earlier exchanges, oldest first. */
+export function formatHistory(history: readonly Exchange[]): string {
+  if (!history.length) return '';
+  const lines = history.map((x, i) => {
+    const parts = [`${i + 1}. The user: ${x.user}`];
+    if (x.heard) parts.push(`   You said: "${tail(x.heard, 1500)}"`);
+    if (x.final && !x.heard.includes(x.final.slice(0, 60))) parts.push(`   Your final words: "${tail(x.final, 1000)}"`);
+    if (x.ended) parts.push(`   (${x.ended})`);
+    return parts.join('\n');
+  });
+  return `Our conversation so far (oldest first). The user's new message below CONTINUES it: "yes", "do that", "it", "that one" refer to what was said here — act on them rather than asking what they mean.\n${lines.join('\n')}`;
+}
+
+export function buildUserContent(m: TalkAndDrawMessage, notes: readonly Note[] = [], history: readonly Exchange[] = []): Content {
   const content: Content = [];
+  const past = formatHistory(history);
+  if (past) content.push({ type: 'text', text: past });
   const transcript =
     m.transcriptStatus === 'whisper' || m.transcriptStatus === 'native'
       ? `Transcript: "${m.transcriptText ?? ''}"`
@@ -285,6 +332,14 @@ export class Agent {
   private stream: { abort(): void } | null = null;
   /** What has been said during this answer, so nothing is said twice (repeats.ts). */
   private said = new SpeechMemory();
+  /** The recent exchanges, oldest first (kept for this page session; see formatHistory). */
+  private history: Exchange[] = [];
+  static readonly HISTORY_LENGTH = 12;
+
+  /** Forgets the conversation (a fresh start). */
+  clearHistory(): void {
+    this.history = [];
+  }
   /** When the model was last asked anything (the prompt cache lives ~5 minutes). */
   private lastRequestAt = -Infinity;
 
@@ -380,7 +435,11 @@ export class Agent {
     }
     const maxTurns = getMaxTurns();
     let useFast = getFast();
-    const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: buildUserContent(m, notes) }];
+    const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: buildUserContent(m, notes, this.history) }];
+    let finalWords = '';
+    // For the "did you build the model?" check when the agent finishes (see MODEL_CHECK).
+    const startState = captureState();
+    let checkedForModel = false;
     // A QUICK FIRST REPLY: the first turn runs at low effort, so the agent starts talking (and
     // drawing) within a few seconds instead of planning everything first; from the second turn on,
     // the chosen effort. Per-message effort: an effort-only system message right after a user turn
@@ -636,12 +695,21 @@ export class Agent {
         }
         messages.push({ role: 'assistant', content: response.content });
         const toolUses = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
+        if (toolUses.length === 0 && !checkedForModel && drewWithoutModel(startState, captureState())) {
+          // It's about to stop after drawing, with no model. Once per answer: remind it (the prompt
+          // alone didn't stop it treating "draw X, then explain Y" as a drawing request).
+          checkedForModel = true;
+          devLog('model check: drew ink but built no model — asking the agent to build one');
+          messages.push({ role: 'user', content: [{ type: 'text', text: MODEL_CHECK }] });
+          continue;
+        }
         if (toolUses.length === 0) {
           // The model is done: speak the gist of its closing words (whole sentences,
           // hard-capped), not the essay — the full text stays in the transcript and the
           // console. (Progress notes were already spoken as they came.)
           // (Minus whatever it already said along the way.)
-          const closing = this.said.fresh(closingTexts.join(' ').trim());
+          finalWords = closingTexts.join(' ').trim();
+          const closing = this.said.fresh(finalWords);
           if (closing) {
             const spoken = closingSpeech(closing, acted);
             if (spoken.length < closing.length) console.log('%cclosing (spoken part):', 'color:#ff6a00', spoken);
@@ -672,6 +740,18 @@ export class Agent {
         this.emit({ kind: 'error', text: `Stopped after ${maxTurns} turns (raise the limit in the drawer).` });
       }
     } finally {
+      // Remember this exchange, so a follow-up ("ok, do that") has context.
+      {
+        const words = (m.transcriptText ?? '').trim();
+        const user = words
+          ? `"${tail(words, 800)}"${m.strokes.length ? ` (and drew ${m.strokes.length} stroke(s))` : ''}`
+          : m.strokes.length
+            ? `(said nothing; drew ${m.strokes.length} stroke(s) in disappearing ink)`
+            : '(said nothing)';
+        const ended = reason === 'canceled' ? 'the user interrupted you here' : reason === 'error' ? 'this answer stopped on an error' : reason === 'max_turns' ? 'you ran out of turns here' : undefined;
+        this.history.push({ user, heard: this.said.all().join(' '), final: finalWords, ended });
+        if (this.history.length > Agent.HISTORY_LENGTH) this.history.splice(0, this.history.length - Agent.HISTORY_LENGTH);
+      }
       this.running = false;
       this.executor.holdFastForward = false;
       this.executor.fastForward = false;

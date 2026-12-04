@@ -117,6 +117,70 @@ function strainText(g: Gizmo): string {
   return ` — ⚠ STRAINED (red${bits.length ? ": " + bits.join(", ") : ""})`
 }
 
+/** Stable ids for strokes (Inkling's strokes have none), so "S3" means the same stroke each time. */
+const strokeIds = new WeakMap<object, number>()
+let nextStrokeId = 1
+export function strokeId(s: object): number {
+  let id = strokeIds.get(s)
+  if (id === undefined) strokeIds.set(s, (id = nextStrokeId++))
+  return id
+}
+
+/** A loose stroke for the agent: its ends, whether it closes on itself, and its corners. */
+function strokeText(s: { points: Position[] }): string {
+  const id = strokeId(s)
+  const pts = s.points
+  if (pts.length < 2) return `S${id}: (empty)`
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  let length = 0
+  for (let i = 1; i < pts.length; i++) length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+  const closed = Math.hypot(a.x - b.x, a.y - b.y) < Math.max(25, length * 0.06)
+  const corners = strokeCorners(pts)
+  return `S${id}: from ${P(a)} to ${P(b)}${closed ? " (closed: ends meet)" : ""}, ~${Math.round(length * getScale())}px long${corners.length ? `, corners at ${corners.map(P).join(" ")}` : ", no corners"}`
+}
+
+/** Where a stroke turns sharply (more than ~55°): its corners, where it would split naturally. */
+export function strokeCorners(points: Position[]): Position[] {
+  // Resample to even spacing, so the turn is measured over the same distance everywhere.
+  const step = 6
+  const even: Position[] = [points[0]]
+  let carry = 0
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1]
+    const q = points[i]
+    const d = Math.hypot(q.x - p.x, q.y - p.y)
+    let t = step - carry
+    while (t <= d) {
+      even.push({ x: p.x + ((q.x - p.x) * t) / d, y: p.y + ((q.y - p.y) * t) / d })
+      t += step
+    }
+    carry = (carry + d) % step
+  }
+  const k = 3 // compare directions ~18px before and after
+  const turns: { i: number; turn: number }[] = []
+  for (let i = k; i < even.length - k; i++) {
+    const a1 = Math.atan2(even[i].y - even[i - k].y, even[i].x - even[i - k].x)
+    const a2 = Math.atan2(even[i + k].y - even[i].y, even[i + k].x - even[i].x)
+    let turn = Math.abs(a2 - a1)
+    if (turn > Math.PI) turn = 2 * Math.PI - turn
+    if (turn > (55 * Math.PI) / 180) turns.push({ i, turn })
+  }
+  // One corner per sharp bend: the sharpest point of each run.
+  const corners: Position[] = []
+  let run: { i: number; turn: number }[] = []
+  const flush = () => {
+    if (run.length) corners.push(even[run.reduce((m, r) => (r.turn > m.turn ? r : m)).i])
+    run = []
+  }
+  for (const t of turns) {
+    if (run.length && t.i - run[run.length - 1].i > k) flush()
+    run.push(t)
+  }
+  flush()
+  return corners
+}
+
 export function describeScene(): string {
   const root = Root.current
   const out: string[] = []
@@ -173,7 +237,11 @@ export function describeScene(): string {
 
   const strokes = root.findAll({ what: aStroke, recursive: false })
   if (strokes.length) {
-    out.push(`\nLoose ink strokes: ${strokes.length}, ${bboxText(strokes.flatMap((s) => s.points))} (a finger tap on a stroke in meta mode gives it handles).`)
+    out.push(
+      `\nLoose ink strokes: ${strokes.length}, ${bboxText(strokes.flatMap((s) => s.points))} (a finger tap on a stroke in meta mode gives it handles; one resting finger + a tap SPLITS it there):`,
+    )
+    for (const s of strokes.slice(0, 24)) out.push("  " + strokeText(s))
+    if (strokes.length > 24) out.push(`  … and ${strokes.length - 24} more`)
   }
 
   const leads = root.findAll({ what: aLead })

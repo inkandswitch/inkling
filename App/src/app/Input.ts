@@ -8,7 +8,7 @@ import { metaToggleFingerActions, metaToggleIgnorePencil } from "./gestures/Meta
 import { penToggleFingerActions } from "./gestures/PenToggle"
 import { pluggableCreateWire } from "./gestures/Pluggable"
 import { edgeSwipe } from "./gestures/Preset"
-import { strokeAddHandles } from "./gestures/Stroke"
+import { strokeAddHandles, strokeSplit } from "./gestures/Stroke"
 import { strokeGroupRemoveHandles } from "./gestures/StrokeGroup"
 import { numberTokenScrub, tokenMoveOrToggleConstraint } from "./gestures/Token"
 import { Event, TouchId } from "./NativeEvents"
@@ -25,6 +25,7 @@ const gestureCreators = {
     //
     tokenMoveOrToggleConstraint,
     handleMoveOrTogglePin,
+    strokeSplit, // (before the gizmo and stroke taps: one resting finger + a tap on a stroke splits it)
     gizmoCycleConstraints,
     //
     edgeSwipe,

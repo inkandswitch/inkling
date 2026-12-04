@@ -64,6 +64,11 @@ export class SpeechMemory {
     return this.said.slice(-2).some((s) => contentWords(s).size >= 3 && overlap(s, text) >= 0.5)
   }
 
+  /** Everything said so far in this answer, in order. */
+  all(): string[] {
+    return [...this.said]
+  }
+
   /** Remembers `text` as said. */
   add(text: string): void {
     if (text.trim()) this.said.push(text)
